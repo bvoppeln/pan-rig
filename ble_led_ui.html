@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pico W — LED Control</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: ui-monospace, "Cascadia Code", "SF Mono", monospace;
+    background: #0d0d0d;
+    color: #e0e0e0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2rem;
+    padding: 2rem;
+  }
+
+  header {
+    text-align: center;
+  }
+
+  .label {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #555;
+    margin-bottom: 0.4rem;
+  }
+
+  h1 {
+    font-size: 20px;
+    font-weight: 400;
+    color: #e0e0e0;
+  }
+
+  .card {
+    background: #161616;
+    border: 0.5px solid #2a2a2a;
+    border-radius: 16px;
+    padding: 2rem 2.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+    width: 100%;
+    max-width: 320px;
+  }
+
+  .status-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: #555;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #333;
+    transition: background 0.3s;
+  }
+  .dot.connected { background: #22c55e; box-shadow: 0 0 6px #22c55e88; }
+  .dot.error     { background: #ef4444; }
+
+  #status-text { transition: color 0.3s; }
+
+  .led-orb {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: #1a1a1a;
+    border: 0.5px solid #2a2a2a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s, border-color 0.2s;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #444;
+  }
+
+  .led-orb.on {
+    background: #fef08a22;
+    border-color: #fef08a44;
+    color: #fef08a;
+  }
+
+  .btn {
+    width: 100%;
+    padding: 0.65rem 1rem;
+    border-radius: 8px;
+    border: 0.5px solid #2a2a2a;
+    background: transparent;
+    color: #e0e0e0;
+    font-family: inherit;
+    font-size: 13px;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  .btn:hover  { background: #1f1f1f; border-color: #444; }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .btn-connect { color: #22c55e; border-color: #22c55e44; }
+  .btn-connect:hover { background: #22c55e11; border-color: #22c55e88; }
+
+  .btn-toggle {
+    font-size: 15px;
+    padding: 0.8rem;
+    letter-spacing: 0.08em;
+  }
+
+  .btn-toggle.on  { color: #fef08a; border-color: #fef08a44; }
+  .btn-toggle.on:hover { background: #fef08a11; border-color: #fef08a88; }
+  .btn-toggle.off { color: #888; }
+
+  .log {
+    width: 100%;
+    max-width: 320px;
+    font-size: 11px;
+    color: #444;
+    line-height: 1.8;
+    text-align: left;
+  }
+
+  .log span { display: block; }
+  .log .ok   { color: #22c55e88; }
+  .log .err  { color: #ef444488; }
+  .log .info { color: #66666688; }
+</style>
+</head>
+<body>
+
+<header>
+  <p class="label">Raspberry Pi</p>
+  <h1>Pico W — LED control</h1>
+</header>
+
+<div class="card">
+  <div class="status-row">
+    <div class="dot" id="dot"></div>
+    <span id="status-text">not connected</span>
+  </div>
+
+  <div class="led-orb" id="orb">off</div>
+
+  <button class="btn btn-connect" id="btn-connect">connect via bluetooth</button>
+  <button class="btn btn-toggle off" id="btn-toggle" disabled>toggle led</button>
+</div>
+
+<div class="log" id="log"></div>
+
+<script>
+const NUS_SERVICE = "6e400001-b5fb-4995-9fcf-c8a3a421cfc2";
+const NUS_TX      = "6e400003-b5fb-4995-9fcf-c8a3a421cfc2";
+const NUS_RX      = "6e400002-b5fb-4995-9fcf-c8a3a421cfc2";
+
+let rxChar = null;
+let txChar = null;
+let ledOn  = false;
+
+const dot       = document.getElementById("dot");
+const statusTxt = document.getElementById("status-text");
+const orb       = document.getElementById("orb");
+const btnConn   = document.getElementById("btn-connect");
+const btnToggle = document.getElementById("btn-toggle");
+const logEl     = document.getElementById("log");
+
+function log(msg, type = "info") {
+  const s = document.createElement("span");
+  s.className = type;
+  s.textContent = "> " + msg;
+  logEl.prepend(s);
+  if (logEl.children.length > 6) logEl.lastChild.remove();
+}
+
+function setConnected(ok) {
+  dot.className = "dot " + (ok ? "connected" : "");
+  statusTxt.textContent = ok ? "connected" : "not connected";
+  btnConn.textContent   = ok ? "disconnect" : "connect via bluetooth";
+  btnToggle.disabled    = !ok;
+}
+
+function setLed(on) {
+  ledOn = on;
+  orb.textContent = on ? "on" : "off";
+  orb.className   = "led-orb" + (on ? " on" : "");
+  btnToggle.className = "btn btn-toggle " + (on ? "on" : "off");
+}
+
+async function onNotify(event) {
+  const val = new TextDecoder().decode(event.target.value).trim();
+  log(val, "info");
+  if (val === "LED:ON")  setLed(true);
+  if (val === "LED:OFF") setLed(false);
+}
+
+btnConn.addEventListener("click", async () => {
+  if (rxChar) {
+    rxChar = null; txChar = null;
+    setConnected(false);
+    setLed(false);
+    log("disconnected", "info");
+    return;
+  }
+  try {
+    log("scanning…", "info");
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ name: "PicoW-LED" }],
+      optionalServices: [NUS_SERVICE]
+    });
+    const server  = await device.gatt.connect();
+    const service = await server.getPrimaryService(NUS_SERVICE);
+    txChar = await service.getCharacteristic(NUS_TX);
+    rxChar = await service.getCharacteristic(NUS_RX);
+    await txChar.startNotifications();
+    txChar.addEventListener("characteristicvaluechanged", onNotify);
+    device.addEventListener("gattserverdisconnected", () => {
+      rxChar = null; txChar = null;
+      setConnected(false); setLed(false);
+      log("device disconnected", "err");
+    });
+    setConnected(true);
+    log("connected to " + device.name, "ok");
+  } catch(e) {
+    log(e.message, "err");
+    dot.className = "dot error";
+  }
+});
+
+btnToggle.addEventListener("click", async () => {
+  if (!rxChar) return;
+  const cmd = ledOn ? "OFF" : "ON";
+  await rxChar.writeValue(new TextEncoder().encode(cmd));
+  log("sent: " + cmd, "ok");
+});
+</script>
+</body>
+</html>
