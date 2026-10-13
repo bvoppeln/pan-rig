@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14120F">
+<title>Pan Rig</title>
+<style>
+  :root{
+    --ink:#14120F; --panel:#1E1B17; --raised:#26221C; --line:#3A342B;
+    --text:#EDE7DC; --dim:#958C7C;
+    --accent:#6DBE7E; --accent-dim:#2F5A38; --on-accent:#0E1A11;
+    --rec:#D64B3A; --r:14px;
+    font-synthesis:none;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--ink); color:var(--text);
+    font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-variant-numeric:tabular-nums;
+    padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+    max-width:520px;margin:0 auto;overscroll-behavior:none;
+  }
+
+  header{display:flex;align-items:center;gap:10px;padding:16px 0 12px;
+    position:sticky;top:0;z-index:5;background:linear-gradient(var(--ink) 78%,transparent)}
+  h1{font-size:19px;font-weight:600;letter-spacing:-.01em;margin:0}
+  .link{display:flex;align-items:center;gap:7px;margin-left:auto;
+    border:1px solid var(--line);background:none;color:var(--dim);
+    border-radius:999px;padding:7px 13px;font:inherit;font-size:13px}
+  .link .dot{width:7px;height:7px;border-radius:50%;background:#5A5348}
+  .link.on{color:var(--text);border-color:var(--accent-dim)}
+  .link.on .dot{background:var(--accent)}
+
+  .rec-pill{display:flex;align-items:center;gap:8px;
+    border:1px solid var(--line);background:var(--panel);color:var(--dim);
+    border-radius:999px;padding:7px 13px 7px 11px;font:inherit;font-size:13px}
+  .rec-pill .dot{width:9px;height:9px;border-radius:50%;background:#5A5348}
+  .rec-pill.live{color:#fff;border-color:var(--rec);background:#2C1714}
+  .rec-pill.live .dot{background:var(--rec);animation:blink 1.4s infinite}
+  @keyframes blink{0%,60%{opacity:1}80%,100%{opacity:.15}}
+  @media (prefers-reduced-motion:reduce){.rec-pill.live .dot{animation:none}}
+
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;
+    background:var(--panel);border-radius:var(--r);padding:4px;margin-bottom:14px}
+  .tabs button{background:none;border:0;color:var(--dim);font:inherit;font-size:15px;
+    padding:11px 0;border-radius:10px}
+  .tabs button[aria-selected="true"]{background:var(--raised);color:var(--text)}
+  .tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  .msg{font-size:13px;color:var(--dim);margin:0 2px 14px;line-height:1.45}
+  .msg:empty{display:none}
+
+  .page{display:none}
+  .page.show{display:block}
+
+  .field{margin-bottom:22px}
+  .field .row{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+  .field label{font-size:14px;color:var(--dim)}
+  .val{font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1.1}
+  .val small{font-size:15px;font-weight:400;color:var(--dim);margin-left:3px}
+
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:34px;background:none;margin:0}
+  input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--line);border-radius:2px}
+  input[type=range]::-moz-range-track{height:4px;background:var(--line);border-radius:2px}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;
+    border-radius:50%;background:var(--raised);border:2px solid var(--accent);margin-top:-13px}
+  input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;
+    background:var(--raised);border:2px solid var(--accent)}
+  input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
+
+  .chips{display:flex;gap:8px;margin-top:4px}
+  .chips button{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--dim);
+    font:inherit;font-size:14px;padding:9px 0;border-radius:10px}
+  .chips button.sel{border-color:var(--accent);color:var(--text);background:var(--raised)}
+
+  .btn{width:100%;border:0;border-radius:var(--r);font:inherit;font-size:17px;font-weight:600;
+    padding:18px 0;background:var(--accent);color:var(--on-accent);margin-top:6px}
+  .btn.ghost{background:var(--panel);color:var(--text);border:1px solid var(--line);font-weight:500}
+  .btn.sm{font-size:15px;padding:13px 0;font-weight:500}
+  .btn:disabled{opacity:.35}
+  .btn:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+
+  .note{font-size:13px;color:var(--dim);margin:10px 2px 0;line-height:1.45}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+    padding:16px;margin-bottom:14px}
+  .card h2{font-size:15px;font-weight:600;margin:0 0 12px}
+  .kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;
+    padding:7px 0;border-bottom:1px solid var(--line)}
+  .kv:last-of-type{border-bottom:0}
+  .kv span:first-child{color:var(--dim)}
+  .kv b{font-weight:500}
+  .kv b.good{color:var(--accent)} .kv b.bad{color:var(--rec)}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .pair .btn{margin-top:0}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Pan Rig</h1>
+  <button class="rec-pill" id="recPill" aria-label="Toggle recording">
+    <span class="dot"></span><span id="recTxt">Ready</span>
+  </button>
+  <button class="link" id="linkBtn"><span class="dot"></span><span id="linkTxt">Connect</span></button>
+</header>
+
+<div class="tabs" role="tablist">
+  <button role="tab" id="tabC" aria-selected="true">Control</button>
+  <button role="tab" id="tabN" aria-selected="false">Connection</button>
+</div>
+
+<p class="msg" id="msg"></p>
+
+<!-- ================= Control ================= -->
+<section class="page show" id="pageC" role="tabpanel">
+  <div class="field">
+    <div class="row">
+      <label for="arc">Pan arc</label>
+      <div class="val" id="arcVal">180<small>°</small></div>
+    </div>
+    <input type="range" id="arc" min="10" max="720" step="5" value="180">
+    <div class="chips" id="arcChips">
+      <button data-arc="90">90°</button>
+      <button data-arc="180" class="sel">180°</button>
+      <button data-arc="360">360°</button>
+      <button data-arc="720">720°</button>
+    </div>
+  </div>
+
+  <div class="field">
+    <div class="row">
+      <label for="spd">Speed, seconds per 360°</label>
+      <div class="val" id="spdVal">30<small>s</small></div>
+    </div>
+    <input type="range" id="spd" min="4" max="60" step="1" value="30">
+  </div>
+
+  <div class="field">
+    <div class="row"><label>Direction</label></div>
+    <div class="chips" id="dirChips">
+      <button data-dir="-1">Counter-clockwise</button>
+      <button data-dir="1" class="sel">Clockwise</button>
+    </div>
+  </div>
+
+  <div class="field">
+    <div class="chips" id="recChips">
+      <button data-rec="1" class="sel">Record</button>
+      <button data-rec="0">Pan only</button>
+    </div>
+  </div>
+
+  <button class="btn" id="goBtn" disabled>Start pan</button>
+  <button class="btn ghost" id="stopBtn" disabled>Stop</button>
+  <p class="note" id="durNote">Pan duration: 15 s</p>
+</section>
+
+<!-- ================= Connection ================= -->
+<section class="page" id="pageN" role="tabpanel">
+  <div class="card">
+    <h2>Pico W</h2>
+    <div class="kv"><span>Bluetooth</span><b id="nLink" class="bad">disconnected</b></div>
+    <div class="kv"><span>Firmware</span><b id="nFw">–</b></div>
+    <div class="kv"><span>State</span><b id="nState">–</b></div>
+    <div class="kv"><span>Position</span><b id="nPos">–</b></div>
+    <div class="pair">
+      <button class="btn sm ghost" id="nConnect">Connect</button>
+      <button class="btn sm ghost" id="nPoll" disabled>Refresh</button>
+    </div>
+  </div>
+</section>
+
+<script>
+"use strict";
+
+const NUS = "6e400001-b5fb-4995-9fcf-c8a3a421cfc2";
+const NTX = "6e400003-b5fb-4995-9fcf-c8a3a421cfc2";
+const NRX = "6e400002-b5fb-4995-9fcf-c8a3a421cfc2";
+
+let device=null, rxChar=null, txChar=null, busy=false, pending=null;
+
+async function send(cmd){
+  if(!rxChar) return;
+  if(busy){ pending = cmd; return; }
+  busy = true;
+  try{ await rxChar.writeValue(new TextEncoder().encode(cmd)); }
+  catch(e){ say(e.message); }
+  busy = false;
+  if(pending){ const p = pending; pending = null; send(p); }
+}
+
+async function connect(){
+  if(device && device.gatt.connected){ device.gatt.disconnect(); return; }
+  if(!navigator.bluetooth){ say("This browser has no Web Bluetooth. Use Chrome on Android."); return; }
+  try{
+    say("Searching for Pan Rig …");
+    device = await navigator.bluetooth.requestDevice({filters:[{name:"PanRig"}], optionalServices:[NUS]});
+    device.addEventListener("gattserverdisconnected", onGone);
+    const srv = await (await device.gatt.connect()).getPrimaryService(NUS);
+    txChar = await srv.getCharacteristic(NTX);
+    rxChar = await srv.getCharacteristic(NRX);
+    await txChar.startNotifications();
+    txChar.addEventListener("characteristicvaluechanged", onNotify);
+    setLink(true); say("");
+    send("V"); send("?");
+  }catch(e){ say(e.message); setLink(false); }
+}
+
+function onGone(){
+  rxChar = txChar = null;
+  setLink(false); setState("I"); setRec(false);
+  document.getElementById("nFw").textContent = "–";
+  say("Disconnected.");
+}
+
+function onNotify(ev){
+  const t = new TextDecoder().decode(ev.target.value).trim();
+  if(t.startsWith("V:")){ document.getElementById("nFw").textContent = t.slice(2); return; }
+  if(!t.startsWith("S:")){ say(t); return; }
+  const body = t.slice(2);                   // e.g. P1,270,42
+  setState(body[0]);
+  setRec(body[1] === "1");
+  const nums = body.slice(3).split(",");
+  if(nums.length >= 1) setPos(parseInt(nums[0], 10));
+}
+
+/* ---------------- State ---------------- */
+const linkBtn=document.getElementById("linkBtn"), linkTxt=document.getElementById("linkTxt");
+const recPill=document.getElementById("recPill"), recTxt=document.getElementById("recTxt");
+const goBtn=document.getElementById("goBtn"), stopBtn=document.getElementById("stopBtn");
+const nLink=document.getElementById("nLink"), nState=document.getElementById("nState");
+const nPos=document.getElementById("nPos"), nPoll=document.getElementById("nPoll");
+const msg=document.getElementById("msg");
+let connected=false;
+
+const STATE_NAME={I:"idle",L:"lead-in",P:"panning",T:"lead-out"};
+
+function say(m){ msg.textContent = m; }
+
+function setLink(on){
+  connected = on;
+  linkBtn.classList.toggle("on", on);
+  linkTxt.textContent = on ? "Connected" : "Connect";
+  goBtn.disabled = stopBtn.disabled = nPoll.disabled = !on;
+  nLink.textContent = on ? "connected" : "disconnected";
+  nLink.className = on ? "good" : "bad";
+  document.getElementById("nConnect").textContent = on ? "Disconnect" : "Connect";
+}
+function setRec(on){
+  recPill.classList.toggle("live", on);
+  recTxt.textContent = on ? "Recording" : "Ready";
+}
+function setState(c){
+  nState.textContent = STATE_NAME[c] || c;
+  const auto = (c==="L"||c==="P"||c==="T");
+  goBtn.textContent = auto ? "Panning …" : "Start pan";
+  goBtn.disabled = !connected || auto;
+}
+function setPos(deg){
+  if(Number.isFinite(deg)) nPos.textContent = deg + "°";
+}
+
+linkBtn.onclick = connect;
+document.getElementById("nConnect").onclick = connect;
+nPoll.onclick = ()=>{ send("V"); send("?"); };
+recPill.onclick = ()=> connected && send("R");
+
+/* ---------------- Tabs ---------------- */
+const tabs  = {C:document.getElementById("tabC"),  N:document.getElementById("tabN")};
+const pages = {C:document.getElementById("pageC"), N:document.getElementById("pageN")};
+function tab(which){
+  for(const k in tabs){
+    tabs[k].setAttribute("aria-selected", k===which);
+    pages[k].classList.toggle("show", k===which);
+  }
+}
+for(const k in tabs) tabs[k].onclick = ()=> tab(k);
+
+/* ---------------- Control ---------------- */
+const arc=document.getElementById("arc"), spd=document.getElementById("spd");
+const arcVal=document.getElementById("arcVal"), spdVal=document.getElementById("spdVal");
+const durNote=document.getElementById("durNote");
+let dir=1, withRec=1;
+
+function refresh(){
+  arcVal.innerHTML = arc.value + "<small>°</small>";
+  spdVal.innerHTML = spd.value + "<small>s</small>";
+  const dur = (+arc.value/360)*(+spd.value);
+  durNote.textContent = "Pan duration: " + (dur<10 ? dur.toFixed(1) : Math.round(dur)) + " s";
+  document.querySelectorAll("#arcChips button").forEach(b=>
+    b.classList.toggle("sel", +b.dataset.arc === +arc.value));
+}
+arc.oninput = spd.oninput = refresh;
+
+document.getElementById("arcChips").onclick = e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  arc.value=b.dataset.arc; refresh();
+};
+document.getElementById("dirChips").onclick = e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  dir=+b.dataset.dir;
+  document.querySelectorAll("#dirChips button").forEach(x=>x.classList.toggle("sel",x===b));
+};
+document.getElementById("recChips").onclick = e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  withRec=+b.dataset.rec;
+  document.querySelectorAll("#recChips button").forEach(x=>x.classList.toggle("sel",x===b));
+};
+
+goBtn.onclick   = ()=> send("A"+arc.value+","+spd.value+","+dir+","+withRec);
+stopBtn.onclick = ()=> send("S");
+refresh();
+
+addEventListener("keydown", e=>{ if(e.code==="Space"){ e.preventDefault(); send("S"); }});
+</script>
+</body>
+</html>
